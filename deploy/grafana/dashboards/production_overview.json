@@ -1,0 +1,104 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 1,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "title": "API Throughput (RPS)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(llm_engine_inference_api_requests_total[1m])"
+        }
+      ]
+    },
+    {
+      "title": "Request Latency (P50/P95/P99)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum(rate(llm_engine_inference_api_request_duration_seconds_bucket[5m])) by (le))"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(llm_engine_inference_api_request_duration_seconds_bucket[5m])) by (le))"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(llm_engine_inference_api_request_duration_seconds_bucket[5m])) by (le))"
+        }
+      ]
+    },
+    {
+      "title": "Provider Latency & Error Rate",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(llm_engine_provider_request_errors_total[5m])"
+        }
+      ]
+    },
+    {
+      "title": "Queue Depth & Active Tenants",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "llm_engine_queue_depth"
+        },
+        {
+          "expr": "llm_engine_active_tenants"
+        }
+      ]
+    },
+    {
+      "title": "Cache Hit Ratio",
+      "type": "stat",
+      "targets": [
+        {
+          "expr": "llm_engine_cache_hits_total / (llm_engine_cache_hits_total + llm_engine_cache_misses_total)"
+        }
+      ]
+    },
+    {
+      "title": "Streaming Sessions & Rate Limit Events",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "llm_engine_active_streaming_sessions"
+        },
+        {
+          "expr": "rate(llm_engine_rate_limit_events_total[5m])"
+        }
+      ]
+    },
+    {
+      "title": "Plugin Execution Duration & Failures",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(llm_engine_plugin_execution_failures_total[5m])"
+        }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": [
+    "production",
+    "llm-engine",
+    "phase4.5"
+  ],
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "LLM Inference Engine - Production Operations Dashboard",
+  "uid": "llm-engine-prod-ops"
+}

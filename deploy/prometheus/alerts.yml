@@ -1,0 +1,82 @@
+groups:
+  - name: llm_engine_production_alerts
+    rules:
+      - alert: HighRequestLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(llm_engine_inference_api_request_duration_seconds_bucket[5m])) by (le)) > 2.0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 request latency exceeds 2.0 seconds"
+
+      - alert: HighAPIErrorRate
+        expr: (rate(llm_engine_inference_api_errors_total[5m]) / rate(llm_engine_inference_api_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API error rate exceeds 5% over 5 minutes"
+
+      - alert: ProviderOutage
+        expr: rate(llm_engine_provider_request_errors_total[5m]) > 10
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Downstream LLM Provider experiencing high failure rate"
+
+      - alert: PluginExecutionFailure
+        expr: rate(llm_engine_plugin_execution_failures_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plugin execution failure spike detected"
+
+      - alert: RequestQueueBacklog
+        expr: llm_engine_queue_depth > 500
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Request scheduler queue depth exceeds 500 requests"
+
+      - alert: HighMemoryPressure
+        expr: (container_memory_working_set_bytes{container="gateway"} / container_spec_memory_limit_bytes{container="gateway"}) > 0.85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway pod memory utilization exceeds 85%"
+
+      - alert: CPUSaturation
+        expr: (rate(container_cpu_usage_seconds_total{container="gateway"}[5m]) / container_spec_cpu_quota{container="gateway"}) > 0.90
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway container CPU utilization exceeds 90%"
+
+      - alert: PodRestartLoop
+        expr: rate(kube_pod_container_status_restarts_total{container="gateway"}[15m]) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway container restarting frequently"
+
+      - alert: DiskPressure
+        expr: (node_filesystem_free_bytes / node_filesystem_size_bytes) < 0.10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node disk space remaining under 10%"
+
+      - alert: WebhookDeliveryFailures
+        expr: rate(llm_engine_webhook_failures_total[5m]) > 5
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Webhook delivery failure rate elevated"
