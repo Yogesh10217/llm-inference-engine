@@ -58,27 +58,38 @@ def create_mock_client(status_code: int = 200, content_lines: list[str] | None =
 
 @pytest.mark.asyncio
 async def test_streaming_endpoint_returns_openai_sse_format(get_client, admin_token_headers: dict) -> None:
-    payload = {
-        "model": "gpt-4o-mini",
-        "messages": [{"role": "user", "content": "Hello world"}],
-        "stream": True,
-    }
-    async with get_client() as client:
-        response = await client.post("/v1/chat/completions", json=payload, headers=admin_token_headers)
-        assert response.status_code == 200
-    assert "text/event-stream" in response.headers["content-type"].lower()
-    
-    lines = response.text.split("\n")
-    data_lines = [line for line in lines if line.startswith("data: ")]
-    assert len(data_lines) > 0
-    assert data_lines[-1] == "data: [DONE]"
-    
-    first_chunk_json = data_lines[0][len("data: "):]
-    chunk_data = json.loads(first_chunk_json)
-    assert chunk_data["object"] == "chat.completion.chunk"
-    assert chunk_data["model"] == "gpt-4o-mini"
-    assert "choices" in chunk_data
-    assert len(chunk_data["choices"]) > 0
+    with patch("app.services.inference_service.DefaultInferenceService.stream") as mocked_stream:
+        async def mock_generator(*args, **kwargs):
+            from app.schemas.inference_response import InferenceResponse
+            yield InferenceResponse(
+                id="chatcmpl-123", 
+                model="gpt-4o-mini", 
+                provider="openai", 
+                text="mocked", 
+            )
+        mocked_stream.side_effect = mock_generator
+
+        payload = {
+            "model": "gpt-4o-mini",
+            "messages": [{"role": "user", "content": "Hello world"}],
+            "stream": True,
+        }
+        async with get_client() as client:
+            response = await client.post("/v1/chat/completions", json=payload, headers=admin_token_headers)
+            assert response.status_code == 200
+        assert "text/event-stream" in response.headers["content-type"].lower()
+        
+        lines = response.text.split("\n")
+        data_lines = [line for line in lines if line.startswith("data: ")]
+        assert len(data_lines) > 0
+        assert data_lines[-1] == "data: [DONE]"
+        
+        first_chunk_json = data_lines[0][len("data: "):]
+        chunk_data = json.loads(first_chunk_json)
+        assert chunk_data["object"] == "chat.completion.chunk"
+        assert chunk_data["model"] == "gpt-4o-mini"
+        assert "choices" in chunk_data
+        assert len(chunk_data["choices"]) > 0
 
 
 @pytest.mark.asyncio

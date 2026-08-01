@@ -137,6 +137,10 @@ def create_app() -> FastAPI:
         app.include_router(sso_router, prefix=settings.api_prefix)
         app.include_router(scim_router, prefix=settings.api_prefix)
         
+        # Intelligence
+        from app.api.v1.intelligence import router as intelligence_router
+        app.include_router(intelligence_router, prefix="")
+        
     if settings.prometheus_enabled:
         app.include_router(metrics_router)
 

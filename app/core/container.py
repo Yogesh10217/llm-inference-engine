@@ -34,6 +34,20 @@ from app.admin import (
     ReportAdminService, HealthAdminService, SystemAdminService
 )
 
+from app.intelligence.model_catalog import ModelCatalog
+from app.intelligence.provider_health import ProviderHealthTracker
+from app.intelligence.policy_engine import PolicyEngine
+from app.intelligence.experiment_engine import ExperimentEngine
+from app.intelligence.canary_engine import CanaryEngine
+from app.intelligence.cost_engine import CostEngine
+from app.intelligence.provider_score import ProviderRanker
+from app.intelligence.shadow_routing import ShadowRoutingEngine
+from app.intelligence.routing_history import RoutingHistoryService
+from app.intelligence.decision_engine import DecisionEngine
+from app.intelligence.quality_engine import QualityEngine
+from app.intelligence.adaptive_optimizer import AdaptiveOptimizer
+
+
 
 class ServiceContainer:
     """Dependency injection container for LLM Inference Engine services.
@@ -59,14 +73,67 @@ class ServiceContainer:
         # Initialize model registry
         self.registry = InMemoryModelRegistry()
 
-        # Initialize request router with model-based routing strategy
-        self.request_router = RequestRouter(
-            registry=self.registry,
-            strategy=ModelBasedRoutingStrategy(),
+        # Intelligence Engines
+        self.model_catalog = ModelCatalog()
+        self.provider_health = ProviderHealthTracker()
+        self.policy_engine = PolicyEngine()
+        self.experiment_engine = ExperimentEngine()
+        self.canary_engine = CanaryEngine()
+        self.cost_engine = CostEngine(self.model_catalog)
+        
+        self.quality_engine = QualityEngine()
+        self.adaptive_optimizer = AdaptiveOptimizer()
+        self.provider_ranker = ProviderRanker(
+            quality=self.quality_engine,
+            optimizer=self.adaptive_optimizer,
+            health=self.provider_health
+        )
+        
+        self.routing_history = RoutingHistoryService()
+        self.shadow_routing = ShadowRoutingEngine()
+        
+        # Initialize metrics service
+        self.metrics_service = MetricsService()
+
+        # Initialize limits services
+        if self.settings.rate_limit_backend.lower() == "redis":
+            self.counter_backend = RedisCounterBackend(redis_url=self.settings.redis_url, metrics=self.metrics_service)
+        else:
+            self.counter_backend = MemoryCounterBackend()
+
+        self.rate_limit_service = RateLimitService(
+            backend=self.counter_backend,
+            metrics=self.metrics_service,
+            default_strategy=self.settings.default_rate_limit_strategy
+        )
+        self.quota_service = QuotaService(session_factory=async_session_maker, metrics=self.metrics_service)
+        self.usage_service = UsageService(session_factory=async_session_maker, metrics=self.metrics_service)
+
+        # Initialize billing & subscription services
+        self.pricing_service = PricingService(session_factory=async_session_maker)
+        self.plan_service = PlanService(session_factory=async_session_maker)
+        self.subscription_service = SubscriptionService(session_factory=async_session_maker)
+        self.budget_service = BudgetService(session_factory=async_session_maker, metrics_service=self.metrics_service)
+        self.invoice_service = InvoiceService(session_factory=async_session_maker, pricing_service=self.pricing_service, metrics=self.metrics_service)
+
+        self.decision_engine = DecisionEngine(
+            db_maker=async_session_maker,
+            policy_engine=self.policy_engine,
+            experiment_engine=self.experiment_engine,
+            canary_engine=self.canary_engine,
+            cost_engine=self.cost_engine,
+            provider_ranker=self.provider_ranker,
+            health_tracker=self.provider_health,
+            model_catalog=self.model_catalog,
+            subscription_service=self.subscription_service,
+            plan_service=self.plan_service
         )
 
-        # Initialize metrics service (needed by scheduler, health, batching, load balancing)
-        self.metrics_service = MetricsService()
+        # Initialize request router with intelligence routing strategy
+        self.request_router = RequestRouter(
+            registry=self.registry,
+            strategy=self.decision_engine,
+        )
 
         # Initialize Provider Pool and Load Balancer
         from app.routing.provider_pool import ProviderPool, ProviderInstance
@@ -154,26 +221,7 @@ class ServiceContainer:
         # Initialize streaming manager
         self.streaming_manager = StreamingManager(scheduler=self.request_scheduler)
 
-        # Initialize limits services
-        if self.settings.rate_limit_backend.lower() == "redis":
-            self.counter_backend = RedisCounterBackend(redis_url=self.settings.redis_url, metrics=self.metrics_service)
-        else:
-            self.counter_backend = MemoryCounterBackend()
 
-        self.rate_limit_service = RateLimitService(
-            backend=self.counter_backend,
-            metrics=self.metrics_service,
-            default_strategy=self.settings.default_rate_limit_strategy
-        )
-        self.quota_service = QuotaService(session_factory=async_session_maker, metrics=self.metrics_service)
-        self.usage_service = UsageService(session_factory=async_session_maker, metrics=self.metrics_service)
-
-        # Initialize billing & subscription services
-        self.pricing_service = PricingService(session_factory=async_session_maker)
-        self.plan_service = PlanService(session_factory=async_session_maker)
-        self.subscription_service = SubscriptionService(session_factory=async_session_maker)
-        self.budget_service = BudgetService(session_factory=async_session_maker, metrics_service=self.metrics_service)
-        self.invoice_service = InvoiceService(session_factory=async_session_maker, pricing_service=self.pricing_service, metrics=self.metrics_service)
         
         # Admin Services
         self.organization_admin_service = OrganizationAdminService(async_session_maker)

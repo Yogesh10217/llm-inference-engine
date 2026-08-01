@@ -7,7 +7,7 @@ All commands communicate with the live gateway REST APIs through the Python SDK.
 import typer
 from typing import Optional
 
-from cli.commands import auth, chat, models, providers, plugins, routing, tracing, deploy, doctor, config, version, sdk
+from cli.commands import auth, chat, models, providers, plugins, routing, tracing, deploy, doctor, config, version, sdk, intelligence
 
 app = typer.Typer(
     name="llm-engine",
@@ -30,7 +30,7 @@ app.add_typer(doctor.app,    name="doctor",    help="Diagnostics and health comm
 app.add_typer(config.app,    name="config",    help="Configuration and profile management.")
 app.add_typer(version.app,   name="version",   help="Version information.")
 app.add_typer(sdk.app,       name="sdk",       help="SDK information and documentation.")
-
+app.add_typer(intelligence.app, name="intelligence", help="Intelligence management commands.")
 
 @app.callback()
 def main(
