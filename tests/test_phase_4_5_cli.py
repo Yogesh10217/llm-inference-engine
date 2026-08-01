@@ -209,7 +209,7 @@ class TestIntegration:
             pytest.skip("FastAPI app not importable")
 
     def test_integration_health(self):
-        response = self.server.get("/health")
+        response = self.server.get("/v1/health")
         assert response.status_code == 200
 
     def test_integration_models(self):

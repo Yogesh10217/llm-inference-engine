@@ -20,8 +20,8 @@ import pytest_asyncio
 def anyio_backend():
     return "asyncio"
 
-@pytest.fixture
-def get_client(event_loop):
+@pytest_asyncio.fixture
+async def get_client():
     from httpx import AsyncClient, ASGITransport
     from app.main import create_app
     from app.core.database import init_db, async_session_maker
@@ -46,7 +46,7 @@ def get_client(event_loop):
             except IntegrityError:
                 await session.rollback()
                 
-    event_loop.run_until_complete(setup_db())
+    await setup_db()
             
     def _get_client():
         app = create_app()

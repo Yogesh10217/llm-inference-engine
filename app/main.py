@@ -14,6 +14,8 @@ from app.core.exceptions import register_exception_handlers
 from app.core.middleware import ObservationMiddleware
 from app.auth.middleware import AuthenticationMiddleware, AuthorizationMiddleware
 from app.tenant.middleware import TenantMiddleware
+from app.sso.middleware import SSOMiddleware
+from app.sso.config import SSOConfig
 from app.api.auth import router as auth_router
 from app.api.admin_router import admin_router
 from app.api.organizations import router as org_router
@@ -99,6 +101,7 @@ def create_app() -> FastAPI:
     app.add_middleware(RateLimitMiddleware, rate_limit_service=container.rate_limit_service, quota_service=container.quota_service)
     app.add_middleware(AuthorizationMiddleware)
     app.add_middleware(TenantMiddleware)
+    app.add_middleware(SSOMiddleware, config=SSOConfig())
     app.add_middleware(AuthenticationMiddleware)
     
     # Observability
@@ -128,6 +131,11 @@ def create_app() -> FastAPI:
         
         # Webhooks
         app.include_router(webhooks_router, prefix=settings.api_prefix)
+        
+        # SSO & SCIM
+        from app.api.v1.sso import router as sso_router, scim_router
+        app.include_router(sso_router, prefix=settings.api_prefix)
+        app.include_router(scim_router, prefix=settings.api_prefix)
         
     if settings.prometheus_enabled:
         app.include_router(metrics_router)

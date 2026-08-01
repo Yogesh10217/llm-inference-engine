@@ -29,6 +29,7 @@ import app.tenant.models
 import app.limits.models
 import app.billing.models
 import app.admin.models
+import app.sso.models
 
 
 async def get_db_session() -> AsyncGenerator[AsyncSession, None]:

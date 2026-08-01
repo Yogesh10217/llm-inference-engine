@@ -248,6 +248,32 @@ class MetricsMapper:
 
             self.registry.dead_letter_total.set(event_summary.get("dead_letter_queue_size", 0))
 
+        # --- SSO & SCIM Metrics ---
+        if hasattr(self.metrics, "get_sso_summary"):
+            sso_summary = self.metrics.get_sso_summary()
+            
+            sso_logins = sso_summary.get("sso_logins", 0)
+            if sso_logins > getattr(self, "_last_sso_logins", 0):
+                self.registry.sso_logins_total.inc(sso_logins - getattr(self, "_last_sso_logins", 0))
+                self._last_sso_logins = sso_logins
+                
+            sso_failures = sso_summary.get("sso_failures", 0)
+            if sso_failures > getattr(self, "_last_sso_failures", 0):
+                self.registry.sso_failures_total.inc(sso_failures - getattr(self, "_last_sso_failures", 0))
+                self._last_sso_failures = sso_failures
+                
+            scim_prov = sso_summary.get("scim_provision_events", 0)
+            if scim_prov > getattr(self, "_last_scim_provision_events", 0):
+                self.registry.scim_provisioning_total.inc(scim_prov - getattr(self, "_last_scim_provision_events", 0))
+                self._last_scim_provision_events = scim_prov
+                
+            jit_prov = sso_summary.get("jit_provision_events", 0)
+            if jit_prov > getattr(self, "_last_jit_provision_events", 0):
+                self.registry.jit_provisioning_total.inc(jit_prov - getattr(self, "_last_jit_provision_events", 0))
+                self._last_jit_provision_events = jit_prov
+                
+            self.registry.active_sso_sessions.set(sso_summary.get("active_sso_sessions", 0))
+
         # --- Admin System Stats ---
         # Fetching stats from SystemAdminService would ideally happen here, but since MetricsMapper
         # is synchronous and decoupled from DB session, we will expose an endpoint to trigger stat 

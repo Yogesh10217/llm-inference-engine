@@ -16,11 +16,13 @@ class AuthService:
     async def log_audit_event(
         db: AsyncSession,
         action: str,
-        organization_id: str,
+        organization_id: str = "SYSTEM",
         actor_id: Optional[str] = None,
         workspace_id: Optional[str] = None,
         resource_type: Optional[str] = None,
         resource_id: Optional[str] = None,
+        category: Optional[str] = None,
+        severity: str = "info",
         ip_address: Optional[str] = None,
         details: Optional[str] = None,
     ) -> None:
@@ -32,6 +34,8 @@ class AuthService:
             workspace_id=workspace_id,
             resource_type=resource_type,
             resource_id=resource_id,
+            category=category,
+            severity=severity,
             ip_address=ip_address,
             details=details,
         )
@@ -49,7 +53,7 @@ class AuthService:
 
         if not user or not PasswordService.verify_password(password, user.password_hash):
             await AuthService.log_audit_event(
-                db, "failed_authentication", user_id=user.id if user else None, ip_address=ip_address, details=f"Failed login for {username}"
+                db, "failed_authentication", actor_id=user.id if user else None, ip_address=ip_address, details=f"Failed login for {username}", category="security", severity="warning"
             )
             raise InvalidCredentialsException()
 

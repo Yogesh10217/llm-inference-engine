@@ -48,15 +48,15 @@ def test_server(fastapi_app):
 @pytest.mark.integration
 class TestIntegrationHealth:
     def test_health_endpoint_reachable(self, test_server):
-        response = test_server.get("/health")
+        response = test_server.get("/v1/health")
         assert response.status_code in (200, 503)
 
     def test_readiness_endpoint(self, test_server):
-        response = test_server.get("/health/ready")
+        response = test_server.get("/v1/ready")
         assert response.status_code in (200, 503)
 
     def test_liveness_endpoint(self, test_server):
-        response = test_server.get("/health/live")
+        response = test_server.get("/v1/live")
         assert response.status_code in (200, 503)
 
 

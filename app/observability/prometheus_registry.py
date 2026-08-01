@@ -391,5 +391,39 @@ class PrometheusRegistry:
             subsystem=subsystem,
         )
 
-
-
+        # --- SSO & SCIM Metrics ---
+        self.sso_logins_total = Counter(
+            "sso_logins_total",
+            "Total successful SSO logins",
+            registry=self.registry,
+            namespace=namespace,
+            subsystem=subsystem,
+        )
+        self.sso_failures_total = Counter(
+            "sso_failures_total",
+            "Total failed SSO login attempts",
+            registry=self.registry,
+            namespace=namespace,
+            subsystem=subsystem,
+        )
+        self.scim_provisioning_total = Counter(
+            "scim_provisioning_total",
+            "Total SCIM provisioning events",
+            registry=self.registry,
+            namespace=namespace,
+            subsystem=subsystem,
+        )
+        self.jit_provisioning_total = Counter(
+            "jit_provisioning_total",
+            "Total Just-In-Time (JIT) provisioning events",
+            registry=self.registry,
+            namespace=namespace,
+            subsystem=subsystem,
+        )
+        self.active_sso_sessions = Gauge(
+            "active_sso_sessions",
+            "Current number of active SSO sessions",
+            registry=self.registry,
+            namespace=namespace,
+            subsystem=subsystem,
+        )

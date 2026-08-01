@@ -72,6 +72,13 @@ class MetricsService:
         self._dead_letter_queue_size = 0
         self._recent_webhook_latencies: list[float] = []
 
+        # SSO & SCIM Metrics
+        self._sso_logins = 0
+        self._sso_failures = 0
+        self._scim_provision_events = 0
+        self._jit_provision_events = 0
+        self._active_sso_sessions = 0
+
     def record_request(self, latency_ms: float, is_error: bool = False) -> None:
         """Record a single request's latency and error status."""
         with self._lock:
@@ -430,4 +437,35 @@ class MetricsService:
                 "average_retries": avg_retries,
                 "dead_letter_events_total": self._dead_letter_events_total,
                 "dead_letter_queue_size": self._dead_letter_queue_size,
+            }
+
+    # --- SSO & SCIM Metrics ---
+
+    def record_sso_login(self, success: bool) -> None:
+        with self._lock:
+            if success:
+                self._sso_logins += 1
+            else:
+                self._sso_failures += 1
+
+    def record_scim_provisioning(self) -> None:
+        with self._lock:
+            self._scim_provision_events += 1
+
+    def record_jit_provisioning(self) -> None:
+        with self._lock:
+            self._jit_provision_events += 1
+            
+    def set_active_sso_sessions(self, count: int) -> None:
+        with self._lock:
+            self._active_sso_sessions = count
+
+    def get_sso_summary(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "sso_logins": self._sso_logins,
+                "sso_failures": self._sso_failures,
+                "scim_provision_events": self._scim_provision_events,
+                "jit_provision_events": self._jit_provision_events,
+                "active_sso_sessions": self._active_sso_sessions,
             }
